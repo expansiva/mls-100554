@@ -4,6 +4,213 @@ service-user-100554 {
     display: block;
     overflow-y: auto;
     overflow-x: hidden;
+    font-family: @font-family-primary;
+    font-size: @font-size-16;
+    color: @text-default;
+    background-color: @surface-bg;
+
+    .su {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+    }
+
+    .su-top {
+        display: flex;
+        align-items: center;
+        gap: @space-8;
+        padding: 10px 14px;
+        border-bottom: 1px solid @border-subtle;
+        color: @text-strong;
+        font-weight: @font-weight-bold;
+
+        svg {
+            color: @text-muted;
+        }
+    }
+
+    // Profile card: the login plugin, shown as who is signed in.
+    .su-profile {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: @space-16 14px;
+        border-bottom: 1px solid @border-subtle;
+
+        &.active {
+            background-color: @selected-bg;
+        }
+    }
+
+    .su-avatar {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background-color: @surface-alt-bg;
+        border: 1px solid @border-subtle;
+        color: @text-muted;
+
+        &.on {
+            background-color: @button-primary-bg;
+            border-color: transparent;
+            color: @button-primary-text;
+            font-weight: @font-weight-bold;
+        }
+    }
+
+    .su-who {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .su-name {
+        color: @text-strong;
+        font-weight: @font-weight-bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .su-sub {
+        color: @text-muted;
+        font-size: @font-size-12;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .su-btn {
+        flex: none;
+        font: inherit;
+        font-size: 13px;
+        padding: 6px 12px;
+        border-radius: @radius-small;
+        border: 1px solid @border-subtle;
+        background-color: @surface-alt-bg;
+        color: @text-strong;
+        cursor: pointer;
+
+        &:hover {
+            background-color: @surface-alt-bg-hover;
+        }
+
+        &.primary {
+            background-color: @button-primary-bg;
+            border-color: transparent;
+            color: @button-primary-text;
+
+            &:hover {
+                background-color: @button-primary-bg-hover;
+            }
+        }
+    }
+
+    // One group per plugin category, with a small title instead of a collapsible box.
+    .su-group {
+        padding: 12px 8px 4px;
+    }
+
+    .su-group-title {
+        padding: 0 8px 6px;
+        font-size: 11px;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: @text-muted;
+    }
+
+    .su-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 8px;
+        border: 0;
+        border-radius: @radius-small;
+        background: transparent;
+        color: @text-default;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover {
+            background-color: @surface-bg-hover;
+        }
+
+        &:focus-visible {
+            outline: 2px solid @focus-ring;
+            outline-offset: -2px;
+        }
+
+        &.active {
+            background-color: @selected-bg;
+
+            .su-row-title {
+                color: @selected-text;
+            }
+        }
+    }
+
+    .su-ico {
+        width: 30px;
+        height: 30px;
+        flex: none;
+        border-radius: @radius-small;
+        display: grid;
+        place-items: center;
+        background-color: @surface-alt-bg;
+        color: @text-default;
+
+        svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        // Plugin icons come with fixed or missing colors (missing fill paints black);
+        // follow the text color instead, without filling outline icons.
+        svg:not([fill="none"]) {
+            fill: currentColor;
+        }
+
+        [stroke]:not([stroke="none"]) {
+            stroke: currentColor;
+        }
+
+        [fill]:not([fill="none"]) {
+            fill: currentColor;
+        }
+    }
+
+    .su-txt {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .su-row-title {
+        color: @text-strong;
+        font-weight: 500;
+    }
+
+    .su-row-value {
+        color: @text-muted;
+        font-size: @font-size-12;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .su-chev {
+        color: @text-muted;
+        display: grid;
+    }
+
+    .su-empty {
+        padding: @space-16;
+        color: @text-muted;
+        font-size: @font-size-12;
+    }
 }
-
-
