@@ -39,9 +39,24 @@ service-save2-100554 {
         color: @text-muted;
     }
 
+    // ---------- tour ("?") ----------
+    // O botão é o collab-tour-help-102027 (visual dele). Aqui só o lugar: sempre no canto de cima, por cima da
+    // primeira linha — a margem negativa não empurra o resto.
+    .ss2-help {
+        position: sticky;
+        top: .45rem;
+        z-index: 2;
+        align-self: flex-end;
+        margin: .45rem .6rem -1.95rem 0;
+
+        button {
+            background-color: @surface-bg;
+        }
+    }
+
     // ---------- error ----------
     .ss2-error {
-        margin: .5rem .75rem 0;
+        margin: .5rem 2.4rem 0 .75rem;
         padding: .5rem .75rem;
         border: 1px solid @status-error-text;
         border-radius: 8px;
@@ -55,7 +70,7 @@ service-save2-100554 {
         display: flex;
         align-items: center;
         gap: .5rem;
-        padding: .6rem .75rem;
+        padding: .6rem 2.4rem .6rem .75rem;
         border-bottom: 1px solid @border-subtle;
     }
 

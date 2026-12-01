@@ -55,7 +55,9 @@ service-project-100554 {
         }
     }
 
-    .plugin-container {
+    // Only the plugin showcase list (renderPlugin). The explorer also mounts inside a
+    // div.plugin-container, and these li/summary rules must not reach it.
+    ul.plugin-container {
 
         list-style: none;
         padding-top: 10px;

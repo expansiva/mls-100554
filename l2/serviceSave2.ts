@@ -9,6 +9,9 @@ import { undoFile, removeNewStorFilesWithTemplateDefault } from '/_102027_/l2/li
 import { readProjectTypescriptAndCompile } from '/_102027_/l2/libModel.js';
 import { getGitProvider, getGitDriver, getGitRepoKeys, registerGitDriverLoader } from '/_102029_/l2/libGitProject.js';
 import '/_100554_/l2/pluginCreateProjectLocalToDriver.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { SAVE_TOUR } from '/_100554_/l2/tour/tours.js';
 
 //Drivers reais do GitHub/GitLab para o save e para o plugin de pull requests (no VM o slot só lê).
 registerGitDriverLoader('github', async () => new (await import('/_100554_/l2/driverGithub.js')).DriverGitHub());
@@ -211,8 +214,15 @@ export class ServiceSave2 extends ServiceBase {
         this.init();
     }
 
+    // The first time there are changes on screen, the tour is offered (once per version: the engine remembers).
+    private tourOffered: boolean = false;
+
     updated(changedProperties: Map<string | number | symbol, unknown>) {
         super.updated(changedProperties);
+        if (!this.tourOffered && this.itens && this.visible === 'true') {
+            this.tourOffered = true;
+            setTimeout(() => offerTour(SAVE_TOUR, { busy: this.inSaving }), 800);
+        }
         if (changedProperties.has('inSaving')) {
             this.classList.toggle('saving', this.inSaving);
             if (this.inSaving) this.scrollTop = 0;
@@ -238,6 +248,7 @@ export class ServiceSave2 extends ServiceBase {
         const hasOthers = Object.keys(this.otherProjects).length > 0;
         return html`
             <div class="ss2">
+                <collab-tour-help-102027 class="ss2-help" .tour=${SAVE_TOUR}></collab-tour-help-102027>
                 ${this.error ? html`<div class="ss2-error" role="alert">${unsafeHTML(this.error)}</div>` : ''}
                 ${this.itens ? html`
                     ${this.renderRepo()}
@@ -276,7 +287,7 @@ export class ServiceSave2 extends ServiceBase {
 
     private renderEmpty() {
         return html`
-            <div class="ss2-empty">
+            <div class="ss2-empty" data-tour="save-empty">
                 <div class="ss2-empty-icon">${ICON_EMPTY}</div>
                 <div class="ss2-empty-title">${this.myMessage.noItemsToSave}</div>
                 <div class="ss2-empty-hint">${this.myMessage.noItemsHint}</div>
@@ -287,7 +298,7 @@ export class ServiceSave2 extends ServiceBase {
     private renderRepo() {
         if (this.saveProject === undefined) return '';
         return html`
-            <div class="ss2-repo">
+            <div class="ss2-repo" data-tour="save-repo">
                 <div class="ss2-repo-info">
                     <div class="ss2-repo-name" title="${this.owner}/${this.repo}">
                         ${ICON_REPO}<span>${this.owner ? html`<span class="muted">${this.owner}/</span>${this.repo}` : this.saveProject}</span>
@@ -305,13 +316,13 @@ export class ServiceSave2 extends ServiceBase {
         return html`
             <div class="ss2-footer">
                 <label class="ss2-label" for="ss2-msg">${this.myMessage.comments}</label>
-                <textarea id="ss2-msg" rows="2" maxlength="50" placeholder="${this.myMessage.commentPlaceholder}"
+                <textarea id="ss2-msg" data-tour="save-comment" rows="2" maxlength="50" placeholder="${this.myMessage.commentPlaceholder}"
                     .value=${this.commitMsg}
                     @input=${(e: InputEvent) => { this.commitMsg = (e.target as HTMLTextAreaElement).value; }}
                     @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !disabled) this.onSave(); }}></textarea>
                 <div class="ss2-footer-row">
                     <span class="ss2-counter">${this.commitMsg.length}/50</span>
-                    <button class="ss2-btn-primary" ?disabled=${disabled} @click=${() => this.onSave()}>
+                    <button class="ss2-btn-primary" data-tour="save-button" ?disabled=${disabled} @click=${() => this.onSave()}>
                         ${this.myMessage.update}${count ? html`<span class="ss2-count">${count}</span>` : ''}
                     </button>
                 </div>
@@ -357,7 +368,7 @@ export class ServiceSave2 extends ServiceBase {
                     ${this.renderCheck(items, !isSave)}
                     <span class="ss2-project-name">${project}</span>
                     <span class="ss2-badge">${items.length} ${this.myMessage.files}</span>
-                    <button class="ss2-pill ${isSave ? 'on' : ''}" @click=${(e: MouseEvent) => this.selectSaveProject(e, project)}>
+                    <button class="ss2-pill ${isSave ? 'on' : ''}" data-tour="save-select" @click=${(e: MouseEvent) => this.selectSaveProject(e, project)}>
                         ${isSave ? this.myMessage.selected : this.myMessage.select}
                     </button>
                 </div>
@@ -373,7 +384,7 @@ export class ServiceSave2 extends ServiceBase {
         const open = this.isOpen(key, true);
         const items = Object.values(groups).flat();
         return html`
-            <div class="ss2-level">
+            <div class="ss2-level" data-tour="save-files">
                 <div class="ss2-row ss2-level-head" @click=${(e: Event) => this.toggleOpen(e, key, true)}>
                     <span class="ss2-chev ${open ? 'open' : ''}">${ICON_CHEVRON}</span>
                     ${this.renderCheck(items, disabled)}
@@ -437,7 +448,7 @@ export class ServiceSave2 extends ServiceBase {
     private renderOthersProjects() {
         const deps = this.getActualProjectDependencies();
         return html`
-            <div class="ss2-others">
+            <div class="ss2-others" data-tour="save-others">
                 <button class="ss2-row ss2-others-head" @click=${() => { this.otherOpen = !this.otherOpen; }}>
                     <span class="ss2-chev ${this.otherOpen ? 'open' : ''}">${ICON_CHEVRON}</span>
                     <span>${this.myMessage.otherProjects}</span>

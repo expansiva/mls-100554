@@ -40,7 +40,7 @@ export class ServiceProject100554 extends ServiceBase {
 
     @query('#projectDiv') projectDiv: HTMLDivElement | undefined;
 
-    @query('details') firstDetails: HTMLDetailsExplore | undefined;
+    @query('.details') firstDetails: HTMLDetailsExplore | undefined;
 
     @queryAll('.plugin-container') allContainers: HTMLDivElement[] | undefined;
 
@@ -229,11 +229,15 @@ export class ServiceProject100554 extends ServiceBase {
     }
 
     private renderExplore() {
+        // Same shape as serviceUnit: a single explorer mounts directly, without the category <details>.
+        if (this.explories.length === 1) {
+            return html`<div class="details" .data=${this.explories[0]} @click=${this.handleDetailExplorieClick}><div class="plugin-container"></div></div>`;
+        }
 
         return html`<div>
                 ${this.explories.map((explorie, index) => {
             return html`
-                        <details ?open=${index === 0} .data=${explorie} @click=${this.handleDetailExplorieClick}>
+                        <details class="details" ?open=${index === 0} .data=${explorie} @click=${this.handleDetailExplorieClick}>
                             <summary>${explorie.category}</summary>
                             <div class="plugin-container"></div>
                         </details>
@@ -366,7 +370,7 @@ export class ServiceProject100554 extends ServiceBase {
 
     private async handleDetailExplorieClick(e: MouseEvent) {
         const target = e.target as HTMLElement;
-        const details = target.closest('details') as HTMLDetailsExplore;
+        const details = target.closest('.details') as HTMLDetailsExplore;
         if (!details) return;
         const div = details.querySelector('div');
         if (!div || div.childElementCount > 0) return;
