@@ -1,11 +1,10 @@
 /// <mls fileReference="_100554_/l2/serviceSave.ts" enhancement="_100554_/l2/enhancementLit" />
 
-import { html, css } from 'lit';
+import { html } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { customElement, property, state } from 'lit/decorators.js'; 
+import { customElement, property, state } from 'lit/decorators.js';
 import { ServiceBase, IService, IServiceMenu } from '/_102027_/l2/serviceBase.js';
-import { collab_branch } from '/_100554_/l2/collabIcons.js';
 import { undoFile, undoFiles, removeNewStorFilesWithTemplateDefault } from '/_102027_/l2/libStor.js';
 import { initServiceSaveaddBranch } from '/_100554_/l2/saveAddBranch.js';
 import { calculateTotalStringSize } from '/_102027_/l2/libCommom.js';
@@ -13,6 +12,9 @@ import { getConfigProject, updateConfigProject } from '/_102027_/l2/libProjectCo
 import { readProjectTypescriptAndCompile } from '/_102027_/l2/libModel.js';
 import { getGitProvider, getGitDriver, getGitRepoKeys, registerGitDriverLoader } from '/_102029_/l2/libGitProject.js';
 import '/_100554_/l2/pluginCreateProjectLocalToDriver.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { SAVE_TOUR } from '/_100554_/l2/tour/tours.js';
 
 initServiceSaveaddBranch();
 
@@ -23,12 +25,14 @@ registerGitDriverLoader('gitlab', async () => new (await import('/_100554_/l2/dr
 /// **collab_i18n_start**
 const message_pt = {
     openPullrequest: 'Pull request Abertos',
-    needComment: 'Precisa de um comentario para o pullrequest',
+    needComment: 'Escreva um comentário para o pull request',
     updateChanges: 'Atualizar alterações',
-    comments: 'Comentários',
-    update: 'Atualizar',
-    fileChanges: 'Alterações de arquivos',
-    noItemsToSave: 'Sem itens para salvar.',
+    comments: 'Comentário',
+    commentPlaceholder: 'Descreva o que mudou',
+    update: 'Salvar',
+    fileChanges: 'Alterações',
+    noItemsToSave: 'Nada para salvar.',
+    noItemsHint: 'Quando você alterar arquivos de um projeto com repositório, eles aparecem aqui.',
     msgPullRequest: 'Este projeto utiliza pull requests, todas as alterações serão salvas no branch do seu usuário, para criar um pull request clique no botão',
     createPullRequest: "Criar pull request",
     create: 'Criar',
@@ -40,7 +44,19 @@ const message_pt = {
     pullrequestOk: 'Pull request realizado com sucesso',
     msgAllSynced: 'Tudo já está sincronizado — pull request desnecessário (os arquivos deletados já não existem no repositório remoto).',
     errorVerify: 'Foi encontrado arquivos com erros',
-    obsVerify: 'O salvamento só será permitido se não houver arquivos com erros ou se a verificação for cancelada!',
+    obsVerify: 'Há arquivos com erro; ao salvar será pedida confirmação.',
+    otherProjects: 'Outros projetos com alterações locais',
+    files: 'arquivos',
+    history: 'Histórico',
+    undo: 'Desfazer',
+    undone: 'desfeito',
+    stEdited: 'Editado',
+    stNew: 'Novo',
+    stDeleted: 'Deletado',
+    stRenamed: 'Renomeado',
+    stError: 'Com erro',
+    errNotInDb: 'O arquivo não existe no banco local',
+    errModel: 'O model está inválido',
     msgTotFile: 'Tamanho total dos arquivos selecionados:',
     msgErroTotFile: 'Excedeu o tamanho total permitido',
     msgErrorFilesSelected: 'Arquivos com erro foram selecionados, deseja realmente continuar?',
@@ -55,12 +71,14 @@ const message_pt = {
 }
 const message_en = {
     openPullrequest: 'Open pull requests',
-    needComment: 'Need a comment for the pullrequest',
+    needComment: 'Need a comment for the pull request',
     updateChanges: 'Update Changes',
-    comments: 'Comments',
-    update: 'Update',
-    fileChanges: 'File Changes',
-    noItemsToSave: 'No items to save',
+    comments: 'Comment',
+    commentPlaceholder: 'Describe what changed',
+    update: 'Save',
+    fileChanges: 'Changes',
+    noItemsToSave: 'Nothing to save.',
+    noItemsHint: 'Files you change in a project with a repository show up here.',
     msgPullRequest: 'This project uses pull requests, all changes will be saved in your user\'s branch, to create a pull request click the button',
     createPullRequest: "Create pull request",
     create: 'Create',
@@ -72,7 +90,19 @@ const message_en = {
     pullrequestOk: 'Pull request completed successfully',
     msgAllSynced: 'Everything is already in sync — pull request not needed (the deleted files no longer exist in the remote repository).',
     errorVerify: 'Files with errors were found',
-    obsVerify: 'Saving will only be allowed if there are no files with errors, or the check is cancelled!',
+    obsVerify: 'Some files have errors; saving will ask for confirmation.',
+    otherProjects: 'Other projects with local changes',
+    files: 'files',
+    history: 'History',
+    undo: 'Undo',
+    undone: 'undone',
+    stEdited: 'Edited',
+    stNew: 'New',
+    stDeleted: 'Deleted',
+    stRenamed: 'Renamed',
+    stError: 'Has errors',
+    errNotInDb: 'The file does not exist in the local database',
+    errModel: 'The model is invalid',
     msgTotFile: 'Total size of selected files:',
     msgErroTotFile: 'Exceeded the total size allowed',
     msgErrorFilesSelected: 'Files with errors are selected, do you really want to continue?',
@@ -91,6 +121,16 @@ const messages: { [key: string]: MessageType } = {
     'pt': message_pt
 }
 /// **collab_i18n_end**
+
+const ICON_CHEVRON = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+const ICON_HISTORY = html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`;
+const ICON_UNDO = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>`;
+const ICON_REPO = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/></svg>`;
+const ICON_BRANCH = html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7.5v9"/><path d="M18 10c0 4-6 3-11.2 7"/></svg>`;
+const ICON_EMPTY = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>`;
+const ICON_SYNC = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>`;
+
+type TStatus = mls.stor.IFileInfo['status'];
 
 @customElement('service-save-100554')
 export class ServiceSave extends ServiceBase {
@@ -116,6 +156,13 @@ export class ServiceSave extends ServiceBase {
     @property() otherProjects: Record<string, Record<string, string[]>> = {};
     @property() error: string = '';
     @property() totFileSize: string = '';
+    @state() private selected: Set<string> = new Set();
+    @state() private undone: Set<string> = new Set();
+    @state() private openNodes: Map<string, boolean> = new Map();
+    @state() private commitMsg: string = '';
+    @state() private otherOpen: boolean = false;
+    private errorTimer: number = 0;
+    private tourOffered: boolean = false;
 
     createRenderRoot() {
         return this;
@@ -245,24 +292,35 @@ export class ServiceSave extends ServiceBase {
 
     updated(changedProperties: Map<string | number | symbol, unknown>) {
         super.updated(changedProperties);
+        if (!this.tourOffered && this.itens && this.visible === 'true') {
+            this.tourOffered = true;
+            setTimeout(() => offerTour(SAVE_TOUR, { busy: this.inSaving }), 800);
+        }
         if (changedProperties.has('inSaving')) {
             this.classList.toggle('saving', this.inSaving);
             if (this.inSaving) this.scrollTop = 0;
         }
         if (changedProperties.has('saveLog')) {
-            const log = this.querySelector('.save-progress-log');
+            const log = this.querySelector('.ss2-progress-log');
             if (log) log.scrollTop = log.scrollHeight;
+        }
+        if (changedProperties.has('error') && this.error) {
+            clearTimeout(this.errorTimer);
+            this.errorTimer = window.setTimeout(() => { this.error = ''; }, 3000);
         }
     }
 
     //Tela do próprio service durante o save: bloqueia os cliques e mostra cada etapa.
     renderSaveProgress() {
         return html`
-            <div class="save-progress">
-                <div class="save-progress-box">
-                    <h4>${this.myMessage.saving}${this.saveProject ? ` ${this.saveProject}` : ''}...</h4>
-                    <ul class="save-progress-log">
-                        ${repeat(this.saveLog, ((item: string, i: number) => i) as any, ((item: string) => html`<li>${item}</li>`) as any)}
+            <div class="ss2-progress">
+                <div class="ss2-progress-box">
+                    <div class="ss2-progress-head">
+                        <span class="ss2-spinner"></span>
+                        <h4>${this.myMessage.saving}${this.saveProject ? ` ${this.saveProject}` : ''}…</h4>
+                    </div>
+                    <ul class="ss2-progress-log">
+                        ${repeat(this.saveLog, (_item, i) => i, (item) => html`<li>${item}</li>`)}
                     </ul>
                 </div>
             </div>
@@ -270,40 +328,35 @@ export class ServiceSave extends ServiceBase {
     }
 
     renderService() {
-
-
         if (this.currentProject === mls.stor.LOCALPROJECTNUMBER) {
-            return html`<plugin-create-project-local-to-driver-100554
-            
-            @project-local-created=${() => { this.init(); }}
-            ></plugin-create-project-local-to-driver-100554>`
+            return html`<plugin-create-project-local-to-driver-100554 @project-local-created=${() => { this.init(); }}></plugin-create-project-local-to-driver-100554>`;
         }
 
-
-        if (this.error !== '') {
-            setTimeout(() => this.error = '', 3000);
-            return html`${unsafeHTML(this.error)}`;
-        }
+        const errorBanner = this.error ? html`<div class="ss2-error" role="alert">${unsafeHTML(this.error)}</div>` : '';
         if (this.scenery !== 'save') {
-            return this.renderBlockScenery();
+            return html`${errorBanner}${this.renderBlockScenery()}`;
         }
-        if (this.itens) {
-            return html`
-                ${this.renderHeader()}
-                ${this.renderItens()}
-                ${this.renderOthersProjects()}
-            `;
-        } else if (Object.keys(this.otherProjects).length > 0) {
-            return html`
-                ${this.renderHeader()}
-                ${this.renderOthersProjects()}
-            `
-        } else {
-            return html`
-                ${this.renderHeader()}
-                ${this.renderNoItens()}
-            `
-        }
+
+        const hasOthers = Object.keys(this.otherProjects).length > 0;
+        return html`
+            <div class="ss2">
+                <collab-tour-help-102027 class="ss2-help" .tour=${SAVE_TOUR}></collab-tour-help-102027>
+                ${errorBanner}
+                ${this.itens ? html`
+                    ${this.renderRepo()}
+                    <div class="ss2-body">
+                        <div class="ss2-section-title">${this.myMessage.fileChanges}</div>
+                        ${this.saveProject === undefined ? html`<div class="ss2-hint">${this.myMessage.selectProjectToSave}</div>` : ''}
+                        ${repeat(Object.keys(this.itens), (k) => k, (k) => this.renderProject(+k))}
+                        ${hasOthers ? this.renderOthersProjects() : ''}
+                    </div>
+                    ${this.renderFooter()}
+                ` : html`
+                    ${this.renderEmpty()}
+                    ${hasOthers ? html`<div class="ss2-body">${this.renderOthersProjects()}</div>` : ''}
+                `}
+            </div>
+        `;
     }
 
     renderBlockScenery() {
@@ -315,276 +368,293 @@ export class ServiceSave extends ServiceBase {
             <h4 style="margin-top:1rem; text-align:center">${this.myMessage.msgBlock}</h4>
             <div class="block-scenery">
                 <button class="btn-service-save" @click="${this.createFork}">
-                    <svg width="16" height="16" fill="#fff" viewBox="0 0 16 16" version="1.1" width="16" height="16" aria-hidden="true"><path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"></path></svg>
+                    <svg width="16" height="16" fill="#fff" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"></path></svg>
                     Fork
                 </button>
             </div>
         `;
     }
 
-    renderHeader() {
-        if (this.saveProject === undefined) {
-            return html`
-            <div class="header-save">
-                <span style="font-weight:600">${this.myMessage.selectProjectToSave}</span>
-            </div>
-        `
-        }
+    private renderRepo() {
+        if (this.saveProject === undefined) return '';
         return html`
-            <div class="header-save">
-                <div>
-                    <span style="font-weight:600">Project:</span>
-                    <span>${this.saveProject}</span>
-                </div>
-                <div>
-                    <span style="font-weight:600">Owner:</span>
-                    <span>${this.owner}</span>
-                </div>
-                <div>
-                    <span style="font-weight:600">Repo:</span>
-                    <span>${this.repo}</span>
-                </div>
-                <div>
-                    <span style="font-weight:600">Branch:</span>
-                    <span>${this.branch}</span>
-                </div>
-
-                <button class="btn-service-save" style=" justify-content: center; align-items: center; margin: 0px; padding: 5px; height: 23px; " title="${this.myMessage.sync}" @click="${() => { this.forceSync() }}">
-                    ${collab_branch} ${this.myMessage.sync}
-                </button>
-
-                <button class="btn-service-save" style=" display: none; justify-content: center; align-items: center; margin: 0px; padding: 5px; height: 23px; " @click="${() => { if (this.menu.setMenuActive) this.menu.setMenuActive('opBranch') }}">
-                    ${collab_branch} Change
-                </button>
-            </div>
-        `
-    }
-
-    renderNoItens() {
-        return html`
-        <sectionnosave style="padding:1rem">
-            <span>${unsafeHTML(this.myMessage.noItemsToSave)}</span>
-        </sectionnosave>
-    `
-    }
-
-    renderOthersProjects() {
-        //this.filterOtherProject();
-        return html`
-        <sectionsave>
-            <ul>
-                ${repeat(Object.keys(this.otherProjects), ((key: string) => key) as any, ((k: number, index: any) => { return this.renderOthersProjectsItens(+k) }) as any)}
-            </ul>
-        </sectionsave>`
-    }
-
-    renderOthersProjectsItens(project: number) {
-        const isDependency = this.getActualProjectDependencies().includes(project);
-        return html`
-        <li style="cursor: pointer;">
-            <div style="cursor: pointer;">
-                <span @click="${this.openMeList}" class="fatv fa-caret-righttv" style="cursor: pointer;">
-                    <svg xmlns="http://www.w3.org/2000/svg" style="fill: var(--collab-text-primary-color);"  height="1em" viewBox="0 0 256 512"><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/></svg>
-                </span>
-                <input type="checkbox" disabled style="cursor: not-allowed;">
-                <label style="cursor: pointer;">${project}</label>
-                ${isDependency ? html`
-                    <span class="link-select-project" style="cursor:pointer; margin-left:8px; font-size:12px; text-decoration:underline; color:#7678a6;" @click="${(e: MouseEvent) => this.selectProject(e, project)}">
-                        ${this.selectedProject === project ? this.myMessage.selected : this.myMessage.select}
-                    </span>
-                ` : ''}
-            </div>
-            <ul>
-                    ${repeat(Object.keys(this.otherProjects[project]), ((item: any) => 'other' + project + item) as any, ((i: any, indexI: any) => { return this.renderItensOtherProjects(project, i); }) as any)}
-                </ul>
-        </li> `;
-    }
-
-    renderItensOtherProjects(project: number, path: string) {
-        const itens = this.otherProjects[project][path];
-
-        return html`
-        <li style="cursor: pointer;">
-            <div style="cursor: pointer;">
-                <span @click="${this.openMeList}" class="fatv fa-caret-righttv" style="cursor: pointer;">
-                    <svg xmlns="http://www.w3.org/2000/svg" style="fill: var(--collab-text-primary-color);"  height="1em" viewBox="0 0 256 512"><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/></svg>
-                </span>
-                <input type="checkbox" disabled style="cursor: not-allowed;">
-                <label style="cursor: pointer;">${path}</label>
-                
-            </div>
-            <ul>
-                ${repeat(itens, ((item: any) => 'other' + project + path + item) as any, ((i: any, indexI: any) => {
-            return html`<li><div><span></span><input type="checkbox" disabled style="cursor: not-allowed;">
-                <label style="cursor: pointer;">${i}</label></div></li>`
-        }) as any)}
-            </ul>
-        </li> 
-        `
-
-
-
-    }
-
-    renderItens() {
-        const keys = Object.keys(this.itens || {});
-        return html`
-            <sectionsave>
-                <div id="Save_menu_action" style="display:flex;">
-                    <div style="width:100%;" >
-                        <h4 class="mt-3">${this.myMessage.comments}:</h4>
-                        <div style="display:flex; gap:1rem; align-items:center;">
-                            <textarea id="commitMessage" class="form-control" style="max-width:600px;" maxlength="50"></textarea>
-                            <button id="btn_save" ${'' /* ?disabled=${!this.isFreeToSave} */} ?disabled=${this.saveProject === undefined} class="btn-service-save btnSave btn-sm btnSave-primary" @click="${this.onSave}">${this.myMessage.update}</button>
-                        </div>
-                        <small style="font-size:12px;font-weight:bold">*${this.myMessage.obsVerify}</small>
+            <div class="ss2-repo" data-tour="save-repo">
+                <div class="ss2-repo-info">
+                    <div class="ss2-repo-name" title="${this.owner}/${this.repo}">
+                        ${ICON_REPO}<span>${this.owner ? html`<span class="muted">${this.owner}/</span>${this.repo}` : this.saveProject}</span>
                     </div>
+                    ${this.branch ? html`<div class="ss2-repo-branch" title="Branch">${ICON_BRANCH}<span>${this.branch}</span></div>` : ''}
                 </div>
-                <h4 class="mt-3" data-mlsline="23">${this.myMessage.fileChanges}</h4>
-                <small style="font-size:12px; display:none">${this.totFileSize ? this.totFileSize : this.myMessage.msgTotFile}</small> 
-                <ul>
-                    ${repeat(keys, ((key: any) => key) as any, ((k: any, index: any) => { return this.renderProject(k, index); }) as any)}
-                </ul>
-            </sectionsave>
-        `
+                <button class="ss2-sync" title="${this.myMessage.sync}" @click=${(e: MouseEvent) => { e.stopPropagation(); this.forceSync(); }}>
+                    ${ICON_SYNC}<span>${this.myMessage.sync}</span>
+                </button>
+            </div>
+        `;
     }
 
-    renderProject(project: string, index: number) {
-
-        if (!this.itens) return html``;
-
-        const keys = Object.keys(this.itens[+project]);
+    private renderEmpty() {
         return html`
-            <li class="open">
-                <div>
-                    <span class="fatv fa-caret-righttv rotate" @click="${this.openMeList}">
-                        <svg xmlns="http://www.w3.org/2000/svg" style="fill: var(--collab-text-primary-color);"  height="1em" viewBox="0 0 256 512"><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/></svg>
-                    </span>
-                    <input type="checkbox" id="l0-${index}" ?disabled=${+project !== this.saveProject} @click="${this.clickSetValueAllChilds}">
-                    <label for="l0-${index}">${project}</label>
-                    <span class="link-select-project" style="cursor:pointer; margin-left:8px; font-size:12px; text-decoration:underline; color:#7678a6;" @click="${(e: MouseEvent) => this.selectSaveProject(e, +project)}">
-                        ${this.saveProject === +project ? this.myMessage.selected : this.myMessage.select}
+            <div class="ss2-empty" data-tour="save-empty">
+                <div class="ss2-empty-icon">${ICON_EMPTY}</div>
+                <div class="ss2-empty-title">${this.myMessage.noItemsToSave}</div>
+                <div class="ss2-empty-hint">${this.myMessage.noItemsHint}</div>
+            </div>
+        `;
+    }
+
+    private renderFooter() {
+        const count = this.collectSelectedFiles().length;
+        const hasError = this.saveProject !== undefined && this.getProjectItems(this.saveProject).some((i) => i.hasError);
+        const disabled = this.saveProject === undefined || count === 0 || this.inSaving;
+        return html`
+            <div class="ss2-footer">
+                <label class="ss2-label" for="ss2-msg">${this.myMessage.comments}</label>
+                <textarea id="ss2-msg" data-tour="save-comment" rows="2" maxlength="50" placeholder="${this.myMessage.commentPlaceholder}"
+                    .value=${this.commitMsg}
+                    @input=${(e: InputEvent) => { this.commitMsg = (e.target as HTMLTextAreaElement).value; }}
+                    @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !disabled) this.onSave(); }}></textarea>
+                <div class="ss2-footer-row">
+                    <span class="ss2-counter">${this.commitMsg.length}/50</span>
+                    <button class="ss2-btn-primary" data-tour="save-button" ?disabled=${disabled} @click=${() => this.onSave()}>
+                        ${this.myMessage.update}${count ? html`<span class="ss2-count">${count}</span>` : ''}
+                    </button>
+                </div>
+                <div class="ss2-size ${this.exceededLimit ? 'over' : ''}">${this.totFileSize || this.myMessage.msgTotFile}</div>
+                ${this.exceededLimit ? html`<div class="ss2-warn">${this.myMessage.msgErroTotFile}</div>` : ''}
+                ${hasError ? html`<div class="ss2-warn">${this.myMessage.obsVerify}</div>` : ''}
+            </div>
+        `;
+    }
+
+    private isOpen(key: string, def: boolean): boolean {
+        const v = this.openNodes.get(key);
+        return v === undefined ? def : v;
+    }
+
+    private toggleOpen(e: Event, key: string, def: boolean) {
+        e.stopPropagation();
+        const m = new Map(this.openNodes);
+        m.set(key, !this.isOpen(key, def));
+        this.openNodes = m;
+    }
+
+    private renderCheck(items: Iitem[], disabled: boolean) {
+        const selectable = items.filter((i) => this.isSelectable(i, true));
+        const n = selectable.filter((i) => this.selected.has(this.itemKey(i))).length;
+        const all = n > 0 && n === selectable.length;
+        return html`<input type="checkbox" class="ss2-check"
+            .checked=${all} .indeterminate=${n > 0 && !all}
+            ?disabled=${disabled || selectable.length === 0}
+            @click=${(e: MouseEvent) => { e.stopPropagation(); this.toggleItems(selectable, !all); }}>`;
+    }
+
+    private renderProject(project: number) {
+        if (!this.itens) return '';
+        const levels = this.itens[project];
+        const key = 'p' + project;
+        const open = this.isOpen(key, true);
+        const items = this.getProjectItems(project);
+        const isSave = this.saveProject === project;
+        return html`
+            <div class="ss2-project ${isSave ? 'active' : ''}">
+                <div class="ss2-row ss2-project-head" @click=${(e: Event) => this.toggleOpen(e, key, true)}>
+                    <span class="ss2-chev ${open ? 'open' : ''}">${ICON_CHEVRON}</span>
+                    ${this.renderCheck(items, !isSave)}
+                    <span class="ss2-project-name">${project}</span>
+                    <span class="ss2-badge">${items.length} ${this.myMessage.files}</span>
+                    <button class="ss2-pill ${isSave ? 'on' : ''}" data-tour="save-select" @click=${(e: MouseEvent) => this.selectSaveProject(e, project)}>
+                        ${isSave ? this.myMessage.selected : this.myMessage.select}
+                    </button>
+                </div>
+                ${open ? repeat(Object.keys(levels), (l) => l, (l) => this.renderLevel(project, +l, !isSave)) : ''}
+            </div>
+        `;
+    }
+
+    private renderLevel(project: number, level: number, disabled: boolean) {
+        if (!this.itens) return '';
+        const groups = this.itens[project][level];
+        const key = `p${project}_l${level}`;
+        const open = this.isOpen(key, true);
+        const items = Object.values(groups).flat();
+        return html`
+            <div class="ss2-level" data-tour="save-files">
+                <div class="ss2-row ss2-level-head" @click=${(e: Event) => this.toggleOpen(e, key, true)}>
+                    <span class="ss2-chev ${open ? 'open' : ''}">${ICON_CHEVRON}</span>
+                    ${this.renderCheck(items, disabled)}
+                    <span class="ss2-level-name">L${level}</span>
+                    <span class="ss2-badge">${items.length}</span>
+                </div>
+                ${open ? html`<ul class="ss2-groups">
+                    ${repeat(Object.keys(groups).sort((a, b) => a.localeCompare(b)), (g) => g, (g) => this.renderGroup(project, level, g, groups[g], disabled))}
+                </ul>` : ''}
+            </div>
+        `;
+    }
+
+    private renderGroup(project: number, level: number, name: string, list: Iitem[], disabled: boolean) {
+        const key = `p${project}_l${level}_${name}`;
+        const open = this.isOpen(key, false);
+        const items = [...list].sort((a, b) => a.text.localeCompare(b.text));
+        const idx = name.lastIndexOf('/');
+        const folder = idx >= 0 ? name.slice(0, idx) : '';
+        const short = idx >= 0 ? name.slice(idx + 1) : name;
+        return html`
+            <li class="ss2-group">
+                <div class="ss2-row ss2-group-head" @click=${(e: Event) => this.toggleOpen(e, key, false)}>
+                    <span class="ss2-chev ${open ? 'open' : ''}">${ICON_CHEVRON}</span>
+                    ${this.renderCheck(items, disabled)}
+                    <span class="ss2-name" title="${name}">${short}${folder ? html`<span class="ss2-folder">${folder}</span>` : ''}</span>
+                    <span class="ss2-exts">
+                        ${items.map((i) => html`<span class="ss2-ext st-${this.statusClass(i)}" title="${this.statusTitle(i)}">${this.extLabel(i.file.extension)}</span>`)}
                     </span>
                 </div>
-                <ul>
-                    ${repeat(keys, ((key: any) => key) as any, ((k: any, indexl: any) => { return this.renderLevels(k, project, index, indexl); }) as any)}
-                </ul>
+                ${open ? html`<ul class="ss2-items">${items.map((i) => this.renderItem(i))}</ul>` : ''}
             </li>
         `;
     }
 
-    renderLevels(level: string, project: string, indexP: number, index: number) {
-        if (!this.itens) return html``;
-
-        const objP = this.itens[+project];
-        let item = objP[+level] as Ifile;
-
-        const keys = Object.keys(item);
+    private renderItem(item: Iitem) {
+        const key = this.itemKey(item);
+        const isUndone = this.undone.has(key);
+        const invalid = item.errorLocal || item.modelIsDispose;
+        const canCheck = this.isSelectable(item, false);
+        const st = this.statusClass(item);
         return html`
-            <li class="open">
-                <div>
-                    <span class="fatv fa-caret-righttv rotate" @click="${this.openMeList}" > 
-                        <svg xmlns="http://www.w3.org/2000/svg" style="fill: var(--collab-text-primary-color);"  height="1em" viewBox="0 0 256 512"><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/></svg>
-                    </span>
-                    <input type = "checkbox" id = "l1-${indexP}-${index}" ?disabled=${+project !== this.saveProject} @click="${this.clickSetValueAllChilds}"/>
-                    <label for= "l1-${indexP}-${index}" > l${level} </label>
-                </div>
-                <ul>
-                    ${repeat(keys, ((item: string) => item) as any, ((i: string, indexF: number) => { return this.renderFilesDefault(i, level, project, indexP, index, indexF); }) as any)}
-                </ul>
+            <li class="ss2-item ${invalid || isUndone ? 'invalid' : ''}">
+                <input type="checkbox" class="ss2-check" .checked=${this.selected.has(key)} ?disabled=${!canCheck}
+                    @click=${(e: MouseEvent) => { e.stopPropagation(); this.toggleItems([item], (e.target as HTMLInputElement).checked); }}>
+                <span class="ss2-status st-${st}" title="${this.statusTitle(item)}">${this.statusLetter(item)}</span>
+                <span class="ss2-item-text" title="${item.text}">${item.text}</span>
+                ${isUndone ? html`<span class="ss2-note">${this.myMessage.undone}</span>`
+                : item.errorLocal ? html`<span class="ss2-note err">${this.myMessage.errNotInDb}</span>`
+                    : item.modelIsDispose ? html`<span class="ss2-note err">${this.myMessage.errModel}</span>`
+                        : html`
+                    <span class="ss2-actions">
+                        ${['new', 'renamed'].includes(item.file.status) ? '' : html`
+                            <button class="ss2-icon-btn" title="${this.myMessage.history}" @click=${(e: MouseEvent) => this.clickHistory(e, item)}>${ICON_HISTORY}</button>`}
+                        <button class="ss2-icon-btn" title="${this.myMessage.undo}" @click=${(e: MouseEvent) => this.clickUndo(e, item)}>${ICON_UNDO}</button>
+                    </span>`}
             </li>
         `;
     }
 
-    renderFilesDefault(file: string, level: string, project: string, indexPP: number, indexP: number, index: number) {
-
-        if (!this.itens) return html``;
-
-        const objP = this.itens[+project];
-        const fileInfo = objP[+level] as Ifile;
-        let itens = fileInfo[file];
-        let forceError = itens.filter((i) => i.file.hasError === true).length > 0;
-        itens = itens.sort((a, b) => a.text.localeCompare(b.text));
+    private renderOthersProjects() {
+        const deps = this.getActualProjectDependencies();
         return html`
-            <li class="">
-                <div>
-                    <span class="fatv fa-caret-righttv" @click="${this.openMeList}" > 
-                        <svg xmlns="http://www.w3.org/2000/svg" style="fill: var(--collab-text-primary-color);"  height="1em" viewBox="0 0 256 512"><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/><path d="M246.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-9.2-9.2-22.9-11.9-34.9-6.9s-19.8 16.6-19.8 29.6l0 256c0 12.9 7.8 24.6 19.8 29.6s25.7 2.2 34.9-6.9l128-128z"/></svg>
-                    </span>
-                    <input type = "checkbox" ${'' /* ?disabled=${forceError} */} ?disabled=${+project !== this.saveProject} id = "l2-${indexPP}-${indexP}-${index}" @click="${this.clickSetValueAllChilds}"/>
-                    <label for= "l2-${indexPP}-${indexP}-${index}" > ${file} </label>
-                </div>
-                <ul>
-                    ${repeat(itens, ((item: any) => item) as any, ((i: any, indexI: any) => { return this.renderItem(i, indexPP, indexP, index, indexI, forceError); }) as any)}
-                </ul>
-            </li>
+            <div class="ss2-others" data-tour="save-others">
+                <button class="ss2-row ss2-others-head" @click=${() => { this.otherOpen = !this.otherOpen; }}>
+                    <span class="ss2-chev ${this.otherOpen ? 'open' : ''}">${ICON_CHEVRON}</span>
+                    <span>${this.myMessage.otherProjects}</span>
+                    <span class="ss2-badge">${Object.keys(this.otherProjects).length}</span>
+                </button>
+                ${this.otherOpen ? repeat(Object.keys(this.otherProjects), (k) => k, (k) => {
+            const project = +k;
+            const files = this.otherProjects[k];
+            const key = 'o' + k;
+            const open = this.isOpen(key, false);
+            return html`
+                        <div class="ss2-project readonly">
+                            <div class="ss2-row ss2-project-head" @click=${(e: Event) => this.toggleOpen(e, key, false)}>
+                                <span class="ss2-chev ${open ? 'open' : ''}">${ICON_CHEVRON}</span>
+                                <span class="ss2-project-name">${project}</span>
+                                <span class="ss2-badge">${Object.keys(files).length} ${this.myMessage.files}</span>
+                                ${deps.includes(project) ? html`
+                                    <button class="ss2-pill ${this.selectedProject === project ? 'on' : ''}" @click=${(e: MouseEvent) => this.selectProject(e, project)}>
+                                        ${this.selectedProject === project ? this.myMessage.selected : this.myMessage.select}
+                                    </button>` : ''}
+                            </div>
+                            ${open ? html`<ul class="ss2-groups">
+                                ${Object.keys(files).sort().map((name) => html`
+                                    <li class="ss2-row ss2-other-file">
+                                        <span class="ss2-name" title="${name}">${name}</span>
+                                        <span class="ss2-exts">${files[name].map((ext) => html`<span class="ss2-ext">${this.extLabel(ext)}</span>`)}</span>
+                                    </li>`)}
+                            </ul>` : ''}
+                        </div>
+                    `;
+        }) : ''}
+            </div>
         `;
     }
 
+    private statusClass(item: Iitem): string {
+        if (item.errorLocal || item.modelIsDispose || (item.hasError && item.file.status !== 'deleted')) return 'error';
+        return item.file.status === 'nochange' ? 'changed' : item.file.status;
+    }
 
-    renderItem(item: Iitem, indexP: number, indexL: number, indexM: number, index: number, forceError: boolean) {
+    private statusLetter(item: Iitem): string {
+        const map: Record<TStatus, string> = { nochange: 'M', changed: 'M', renamed: 'R', deleted: 'D', new: 'N' };
+        return map[item.file.status] || 'M';
+    }
 
-        return html`
-            <li style="padding-left: 1.1rem;" class="${item.errorLocal || item.modelIsDispose ? 'errorLocal' : ''}">
-                <div style="align-items: center;">
-                    ${item.disabled || item.onlyFather || item.errorLocal /*|| forceError*/ || item.modelIsDispose || item.file.project !== this.saveProject
-                ? html`<input type="checkbox" id="l3-${indexP}-${indexL}-${indexM}-${index}" disabled onlyStatusFather="${item.onlyFather}" @click="${this.clickVerifyStatusFather}" .instance=${item.file}>`
-                : html`<input type="checkbox" id="l3-${indexP}-${indexL}-${indexM}-${index}" onlyStatusFather="${item.onlyFather}" @click="${this.clickVerifyStatusFather}" .instance=${item.file}>`
+    private statusTitle(item: Iitem): string {
+        if (item.hasError && item.file.status !== 'deleted') return this.myMessage.stError;
+        const map: Record<TStatus, string> = {
+            nochange: this.myMessage.stEdited, changed: this.myMessage.stEdited,
+            renamed: this.myMessage.stRenamed, deleted: this.myMessage.stDeleted, new: this.myMessage.stNew
+        };
+        return map[item.file.status] || '';
+    }
+
+    private extLabel(ext: string): string {
+        return ext.replace(/^\./, '');
+    }
+
+    private itemKey(item: Iitem): string {
+        const f = item.file;
+        return `${f.project}_${f.level}_${f.folder}_${f.shortName}${f.extension}`;
+    }
+
+    //Renomeado só vai junto com o grupo (viaParent), como no save anterior.
+    private isSelectable(item: Iitem, viaParent: boolean): boolean {
+        if (item.errorLocal || item.modelIsDispose) return false;
+        if (item.file.project !== this.saveProject) return false;
+        if (this.undone.has(this.itemKey(item))) return false;
+        if (item.disabled) return viaParent && item.onlyFather;
+        return true;
+    }
+
+    private toggleItems(items: Iitem[], on: boolean) {
+        const s = new Set(this.selected);
+        items.forEach((i) => on ? s.add(this.itemKey(i)) : s.delete(this.itemKey(i)));
+        this.selected = s;
+        clearTimeout(this.timeSumTotal);
+        this.timeSumTotal = window.setTimeout(() => { this.sumTotalSize(); }, 300);
+    }
+
+    private getProjectItems(project: number): Iitem[] {
+        const levels = this.itens?.[project];
+        if (!levels) return [];
+        return (Object.values(levels) as Ifile[]).flatMap((g) => Object.values(g).flat());
+    }
+
+    private collectSelectedFiles(): mls.stor.IFileInfo[] {
+        if (this.saveProject === undefined) return [];
+        const ar: mls.stor.IFileInfo[] = [];
+        this.getProjectItems(this.saveProject).forEach((item) => {
+            if (!this.selected.has(this.itemKey(item))) return;
+            ar.push(item.file);
+            const info = item.file;
+            if (info.extension === '.ts' && info.status === 'deleted') {
+                const key = mls.stor.getKeyToFiles(info.project, info.level, info.shortName, info.folder, '.html');
+                const fl = mls.stor.files[key];
+                if (!fl || fl.status === 'new') return;
+                fl.status = 'deleted';
+                ar.push(fl);
             }
-                    <label for= "l3-${indexP}-${indexL}-${indexM}-${index}" data-tooltip="${item.text}" title="${item.text}">
-                        ${item.file.extension} 
-                        ${unsafeHTML(item.span)}
-                    </label>
-                    ${this.renderAuxActionsItem(item)}
-                    
-                </div>
-            </li>
-        `;
-    }
-
-    renderAuxActionsItem(item: Iitem) {
-
-        if (item.errorLocal) return html``;
-
-        if (['new', 'rename'].includes(item.file.status)) {
-
-            return html`
-                <span class="mls-gpbtnslider-item fa fa-undo" title="undo" @click="${(e: any) => this.undoFile(e.target, item.file)}" style="font-size: 13px; color: #7678a6; margin-left: 2px; height: 17px; display:flex; align-items:center; cursor:pointer"></span> 
-            `;
-
-        } else {
-
-            return html`
-            <span @click="${this.clickHistory}" .item=${item} style="font-size: 13px; color: #7678a6; margin-left: 2px; height: 17px; display:flex; align-items:center; cursor:pointer" class="mls-gpbtnslider-item fa-regular fa-clock" title="History"></span>
-            <span class="mls-gpbtnslider-item fa fa-undo" title="undo" @click="${(e: any) => this.undoFile(e.target, item.file)}" style="font-size: 13px; color: #7678a6; margin-left: 2px; height: 17px; display:flex; align-items:center; cursor:pointer"></span>
-            `;
-
-        }
-
+        });
+        return Array.from(new Map(ar.map((item) => [`${item.project}_${item.shortName}_${item.folder}_${item.extension}`, item])).values());
     }
 
     //-------- IMPLEMENTATION --------
-    private async clickHistory(e: MouseEvent) {
+    private async clickHistory(e: MouseEvent, item: Iitem) {
+        e.stopPropagation();
         try {
-            e.stopPropagation();
-
-            let el = e.target as HTMLElement;
-            if (!el.classList.contains('fa-clock')) {
-                el = el.closest('.fa-clock') as HTMLElement;
-            }
-
-            if (!(el as any).item) return;
-
             mls.events.fire([5], 'HistoriesSelected' as mls.events.TypeEvent, JSON.stringify({ action: "loader", position: 'left', }), 0);
-
-            //this.showLoader(true);
-            const f = ((el as any).item.file as mls.stor.IFileInfo);
+            const f = item.file;
             const h = await f.getHistory();
-            if (!h || h.length <= 0) {
-                //this.showLoader(false);
-                return;
-            }
-
+            if (!h || h.length <= 0) return;
             const obj = {
                 project: f.project,
                 shortName: f.shortName,
@@ -597,12 +667,25 @@ export class ServiceSave extends ServiceBase {
                 renderSideBySide: true,
             }
             mls.events.fire([5], 'HistoriesSelected' as mls.events.TypeEvent, JSON.stringify(obj), 0);
-            //this.showLoader(false);
-
         } catch (err: any) {
-            //this.showLoader(false);
             this.setError(err.message);
+            console.error('[serviceSave] history failed: ' + (err?.message || err));
+        }
+    }
 
+    private async clickUndo(e: MouseEvent, item: Iitem) {
+        e.stopPropagation();
+        try {
+            await undoFile(item.file);
+            const key = this.itemKey(item);
+            const next = new Set(this.undone);
+            next.add(key);
+            this.undone = next;
+            this.toggleItems([item], false);
+        } catch (err: any) {
+            this.error = err.message;
+            this.setError(err.message);
+            console.error('[serviceSave] undo failed: ' + (err?.message || err));
         }
     }
 
@@ -705,6 +788,7 @@ export class ServiceSave extends ServiceBase {
 
             }
             this.otherProjects = await this.getOtherProjects(objProjects);
+            this.undone = new Set();
             if (this.saveProject !== undefined && !objProjects[this.saveProject]) this.saveProject = undefined;
 
             if (Object.keys(objProjects).length > 0) {
@@ -852,6 +936,7 @@ export class ServiceSave extends ServiceBase {
             file: item,
             text: mountText,
             span: span,
+            hasError: !!item.hasError,
             onlyFather,
             disabled: disabled,
             errorLocal,
@@ -859,86 +944,19 @@ export class ServiceSave extends ServiceBase {
         }
     }
 
-    private openMeList(e: MouseEvent) {
-        e.stopPropagation();
-        const el = e.target as HTMLElement;
-        if (!el) return;
-        const li = el.closest('li') as HTMLElement;
-        if (!li) return;
-        li.classList.toggle('open');
-
-        const fa = li.querySelector('.fa-caret-righttv');
-        if (fa) fa.classList.toggle('rotate');
-
-    }
-
-    private clickSetValueAllChilds(e: MouseEvent): void {
-        e.stopPropagation();
-        const el = e.target as HTMLInputElement;
-        if (!el) return;
-        this.setValueAllChilds(el);
-        //clearTimeout(this.timeSumTotal);
-        //this.timeSumTotal = setTimeout(() => this.sumTotalSize(), 300);
-    }
-
-    private setValueAllChilds(el: HTMLInputElement): void {
-        const father = el.closest('li');
-        if (!father) return;
-        const subList = father.querySelector('ul');
-        if (!subList) return;
-        const all = subList.querySelectorAll('input');
-        all.forEach((i) => {
-            const onlyStatusFather = i.getAttribute('onlyStatusFather') === 'true';
-            if (i.disabled && !onlyStatusFather) return;
-            i.checked = el.checked;
-        });
-        if (all.length === 1 && all[0].disabled) el.checked = false;
-    }
-
     private timeSumTotal = 0;
-    private clickVerifyStatusFather(e: MouseEvent): void {
-        e.stopPropagation();
-        const el = e.target as HTMLInputElement;
-        if (!el) return;
-        this.verifyStatusFather(el);
-        //clearTimeout(this.timeSumTotal);
-        //this.timeSumTotal = setTimeout(() => this.sumTotalSize(), 300);
-    }
 
     private async sumTotalSize() {
-
-        const array: mls.stor.IFileInfo[] = this.getAllFileToSave(this);
+        const array: mls.stor.IFileInfo[] = this.collectSelectedFiles();
         let txt = '';
         for await (const file of array) {
             if (file.status !== 'deleted') {
                 txt = txt + '\n' + await file.getContent() as string;
             }
         }
-
         const ret = calculateTotalStringSize(txt, 1000000);
         this.exceededLimit = ret.exceededLimit;
         this.totFileSize = `${this.myMessage.msgTotFile} ${ret.sizeFormatted}`;
-
-    }
-
-    private verifyStatusFather(el: HTMLInputElement): void {
-        const father = el.closest('ul');
-        if (!father) return;
-        const grandfather = father.closest('li');
-        if (!grandfather) return;
-        const inpMain = grandfather.querySelector('input');
-        if (!inpMain) return
-        if (el.checked) {
-            inpMain.checked = true;
-            return;
-        }
-        let needDisable = true;
-        const all = father.querySelectorAll('input');
-        all.forEach((i) => {
-            if (i.checked) needDisable = false;
-        });
-
-        if (needDisable) inpMain.checked = false;
     }
 
     private async updateList() {
@@ -1020,7 +1038,7 @@ export class ServiceSave extends ServiceBase {
         this.saveLog = [...this.saveLog, msg];
     }
     //Sempre que salvar vai gerar um novo branch no usuario e solicitar um pullrequest.
-    private async onSave(e: MouseEvent) {
+    private async onSave() {
 
         if (this.inSaving) return;
 
@@ -1032,28 +1050,14 @@ export class ServiceSave extends ServiceBase {
         const oldBranch = this.branch;
 
         try {
-            e.stopPropagation();
-            const el = e.target as HTMLButtonElement;
-            if (!el) {
-                this.inSaving = false;
-                return;
-            }
-
             if (this.exceededLimit) {
                 this.inSaving = false;
                 this.setError(this.myMessage.msgErroTotFile);
                 return;
             }
 
-
-            const father = el.closest('sectionsave') as HTMLDivElement;
-            if (!father) {
-                this.inSaving = false;
-                return;
-            }
-
-            const txt = father.querySelector('textarea') as HTMLTextAreaElement;
-            if (!txt.value) {
+            const msg = this.commitMsg.trim();
+            if (!msg) {
                 throw new Error(this.myMessage.needComment);
             }
 
@@ -1071,8 +1075,7 @@ export class ServiceSave extends ServiceBase {
             this.repo = keys.repo;
             this.branch = keys.branch;
 
-            const msg = txt.value;
-            const array: mls.stor.IFileInfo[] = this.getAllFileToSave(father).filter((f) => f.project === prj);
+            const array: mls.stor.IFileInfo[] = this.getAllFileToSave().filter((f) => f.project === prj);
 
             if (array.some((f) => f.hasError && f.status !== 'deleted')) {
                 if (!window.confirm(this.myMessage.msgErrorFilesSelected)) {
@@ -1117,7 +1120,7 @@ export class ServiceSave extends ServiceBase {
             this.backChecked();
 
             await this.afterSave(array);
-            txt.value = '';
+            this.commitMsg = '';
 
             this.clearLocalHIstoryCurrentInfoDriver();
             this.saveDriver = undefined;
@@ -1356,10 +1359,6 @@ export class ServiceSave extends ServiceBase {
     private async onSave_withOutPullRequest(e: MouseEvent) {
         try {
             e.stopPropagation();
-            const el = e.target as HTMLButtonElement;
-            if (!el) return;
-            const father = el.closest('sectionsave') as HTMLDivElement;
-            if (!father) return;
             this.showLoader(true);
             if (mls.l5.actualOrg === undefined) throw new Error('No organization selected');
             const prj = this.currentProject;
@@ -1373,9 +1372,8 @@ export class ServiceSave extends ServiceBase {
                 await updateConfigProject(prj, config);
                 this.forceSaveL5Projects.add(prj);
             }
-            const txt = father.querySelector('textarea')
-            const array: mls.stor.IFileInfo[] = this.getAllFileToSave(father);
-            const msg = txt ? txt.value : '';
+            const array: mls.stor.IFileInfo[] = this.getAllFileToSave();
+            const msg = this.commitMsg;
             setTimeout(async () => {
                 try {
                     this.setLocalHIstoryCurrentInfoDriver();
@@ -1411,8 +1409,9 @@ export class ServiceSave extends ServiceBase {
     }
 
     private backChecked() {
-        const els = this.querySelectorAll('input[type="checkbox"]:checked')
-        Array.from(els).forEach((i) => (i as HTMLInputElement).checked = false);
+        this.selected = new Set();
+        this.exceededLimit = false;
+        this.totFileSize = `${this.myMessage.msgTotFile} 0B`;
     }
 
     private async veriFyPermission(): Promise<IPermission> {
@@ -1468,43 +1467,21 @@ export class ServiceSave extends ServiceBase {
         return {} as any;
     }
 
-    private getAllFileToSave(father: HTMLElement): mls.stor.IFileInfo[] {
-        const ar: mls.stor.IFileInfo[] = [];
+    private getAllFileToSave(): mls.stor.IFileInfo[] {
         if (this.forceSaveL5Projects.size > 0) {
-            const allChecks = father.querySelectorAll('input[type="checkbox"][onlyStatusFather]');
-            allChecks.forEach((item: any) => {
-                if (item.instance
-                    && this.forceSaveL5Projects.has(item.instance.project)
-                    && item.instance.level === 5
-                    && item.instance.shortName === 'project'
-                    && item.instance.extension === '.json') {
-                    item.checked = true;
-                }
-            });
-            this.forceSaveL5Projects.clear();
-        }
-        const els = father.querySelectorAll('input[type="checkbox"][onlyStatusFather]:checked');
-        els.forEach((el: any) => {
-            if (el.instance) {
-                ar.push(el.instance);
-                const info = el.instance as mls.stor.IFileInfo
-                if (info.extension === '.ts' && info.status === 'deleted') {
-                    const key = mls.stor.getKeyToFiles(info.project, info.level, info.shortName, info.folder, '.html');
-                    const fl = mls.stor.files[key];
-                    if (!fl || fl.status === 'new') return;
-                    fl.status = 'deleted';
-                    ar.push(fl);
+            const s = new Set(this.selected);
+            for (const project of this.forceSaveL5Projects) {
+                for (const item of this.getProjectItems(project)) {
+                    const info = item.file;
+                    if (info.level === 5 && info.shortName === 'project' && info.extension === '.json') {
+                        s.add(this.itemKey(item));
+                    }
                 }
             }
-        })
-
-        const unics = Array.from(
-            new Map(
-                ar.map(item => [`${item.project}_${item.shortName}_${item.folder}_${item.extension}`, item])
-            ).values()
-        );
-
-        return unics;
+            this.selected = s;
+            this.forceSaveL5Projects.clear();
+        }
+        return this.collectSelectedFiles();
     }
 
     private async onSave_old(ar: mls.stor.IFileInfo[], msg: string) {
@@ -1780,6 +1757,7 @@ interface Iitem {
     file: mls.stor.IFileInfo;
     text: string,
     span: string;
+    hasError: boolean,
     onlyFather: boolean,
     disabled: boolean,
     errorLocal: boolean,

@@ -7,7 +7,7 @@ import type { TourDef } from '/_102027_/l2/tour/tourCore.js';
 import { TOUR_MESSAGES } from '/_100554_/l2/tour/tourMessages.js';
 
 /**
- * Save (serviceSave2): the projects with changes, choosing the one to save, the files, the comment, the pull request.
+ * Save (serviceSave): the projects with changes, choosing the one to save, the files, the comment, the pull request.
  * One tour for every state of the panel: the steps of a state not on screen — the empty list, the repository before a
  * project is chosen, the other projects — are skipped.
  */

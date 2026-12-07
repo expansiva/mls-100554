@@ -12,11 +12,11 @@ const anchorsOf = (tours: string, name: string): string[] => {
   return [...tours.slice(start, tours.indexOf('\n};', start)).matchAll(/data-tour="([\w-]+)"/gu)].map(m => m[1]);
 };
 
-test('the Save tour: every anchor marked in serviceSave2, offered once, reopened by the "?"', () => {
+test('the Save tour: every anchor marked in serviceSave, offered once, reopened by the "?"', () => {
   const tours = read('tours.ts');
   const anchors = anchorsOf(tours, 'SAVE_TOUR');
   assert.equal(anchors.length, 7);
-  const panel = read('../serviceSave2.ts');
+  const panel = read('../serviceSave.ts');
   for (const anchor of anchors) assert.ok(panel.includes(`data-tour="${anchor}"`), anchor);
   assert.ok(panel.includes('offerTour(SAVE_TOUR,') && panel.includes('.tour=${SAVE_TOUR}'));
   assert.ok(panel.includes("from '/_102027_/l2/tour/tour.js'") && panel.includes("import '/_102027_/l2/tour/tourHelp.js'"));
