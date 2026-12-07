@@ -89,7 +89,7 @@ export class PluginCollabCoreIndex extends PluginBaseIndex {
                 scope: ['l5ServicesLeft'],
                 priority: 2,
                 auth: ['*'],
-                widget: '_100554_serviceSave2' // teste: serviceSave2 no lugar do serviceSave
+                widget: '_100554_serviceSave'
             },
             {
                 category: 'Services',
